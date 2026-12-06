@@ -91,29 +91,31 @@ func (hr *HookRunner) DiscoverHooks() ([]Hook, error) {
 	return hooks, nil
 }
 
+// SHELLQ-001: every interpolated value is shell-quoted via the `q` template func
+// (or pre-quoted in Go) so the shell never evaluates it.
 const wrapperScriptTemplate = `set -e
 {{range .Env -}}
 export {{.}}
 {{end}}
 {{range .Hooks -}}
-# Hook: {{.Name}}
+# Hook: {{printf "%q" .Name}}
 {{if .Sourced -}}
-if ! source "{{.Path}}"; then
-  echo 'Error: pre-hook failed: {{.Name}} (sourcing failed)' >&2
+if ! . {{q .Path}}; then
+  echo {{q (printf "Error: pre-hook failed: %s (sourcing failed)" .Name)}} >&2
   exit 1
 fi
 {{else -}}
-if ! "{{.Path}}"; then
-  echo 'Error: pre-hook failed: {{.Name}}' >&2
+if ! {{q .Path}}; then
+  echo {{q (printf "Error: pre-hook failed: %s" .Name)}} >&2
   exit 1
 fi
 {{end}}
 {{end -}}
 # Execute target script
 {{if .ScriptArgs -}}
-exec "{{.ScriptPath}}" {{.ScriptArgs}}
+exec {{q .ScriptPath}} {{.ScriptArgs}}
 {{else -}}
-exec "{{.ScriptPath}}"
+exec {{q .ScriptPath}}
 {{end -}}
 `
 
@@ -141,15 +143,25 @@ func (hr *HookRunner) GenerateWrapperScriptContent(hooks []Hook, scriptPath stri
 		quotedArgs = strings.Join(quoted, " ")
 	}
 
+	env, err := hr.buildHookEnv("", scriptPath, scriptArgs)
+	if err != nil {
+		return "", err
+	}
+	// SHELLQ-001: quote each KEY=value assignment's value
+	quotedEnv := make([]string, len(env))
+	for i, kv := range env {
+		quotedEnv[i] = quoteEnvAssignment(kv)
+	}
+
 	data := wrapperScriptData{
-		Env:        hr.buildHookEnv("", scriptPath, scriptArgs),
+		Env:        quotedEnv,
 		Hooks:      hooks,
 		ScriptPath: scriptPath,
 		ScriptArgs: quotedArgs,
 	}
 
 	// Parse and execute template
-	tmpl, err := template.New("wrapper").Parse(wrapperScriptTemplate)
+	tmpl, err := template.New("wrapper").Funcs(template.FuncMap{"q": shellescape.Quote}).Parse(wrapperScriptTemplate)
 	if err != nil {
 		return "", fmt.Errorf("failed to parse wrapper template: %w", err)
 	}
@@ -163,11 +175,22 @@ func (hr *HookRunner) GenerateWrapperScriptContent(hooks []Hook, scriptPath stri
 	return buf.String(), nil
 }
 
-func (hr *HookRunner) buildHookEnv(hookPath, scriptPath string, scriptArgs []string) []string {
+// quoteEnvAssignment shell-quotes the value part of a KEY=value pair.
+// SHELLQ-001
+func quoteEnvAssignment(kv string) string {
+	key, val, _ := strings.Cut(kv, "=")
+	return key + "=" + shellescape.Quote(val)
+}
+
+// buildHookEnv returns raw (unquoted) KEY=value pairs for the hook wrapper.
+func (hr *HookRunner) buildHookEnv(hookPath, scriptPath string, scriptArgs []string) ([]string, error) {
 	var env []string
 
 	// Add tome-cli standard vars
-	absRootDir, _ := filepath.Abs(hr.config.RootDir())
+	absRootDir, err := filepath.Abs(hr.config.RootDir())
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve root dir: %w", err)
+	}
 	env = append(env, fmt.Sprintf("TOME_ROOT=%s", absRootDir))
 	env = append(env, fmt.Sprintf("TOME_EXECUTABLE=%s", hr.config.ExecutableName()))
 
@@ -179,7 +202,8 @@ func (hr *HookRunner) buildHookEnv(hookPath, scriptPath string, scriptArgs []str
 	// Add script-specific vars
 	env = append(env, fmt.Sprintf("TOME_SCRIPT_PATH=%s", scriptPath))
 	env = append(env, fmt.Sprintf("TOME_SCRIPT_NAME=%s", filepath.Base(scriptPath)))
-	env = append(env, fmt.Sprintf(`TOME_SCRIPT_ARGS="%s"`, strings.Join(scriptArgs, " ")))
+	// SHELLQ-002: raw value; quoting happens when rendered into the wrapper
+	env = append(env, fmt.Sprintf("TOME_SCRIPT_ARGS=%s", strings.Join(scriptArgs, " ")))
 
-	return env
+	return env, nil
 }

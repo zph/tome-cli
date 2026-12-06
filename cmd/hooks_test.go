@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	shellescape "al.essio.dev/pkg/shellescape"
 	"os"
 	"path/filepath"
 	"testing"
@@ -308,11 +309,11 @@ func TestGenerateWrapperScriptContent(t *testing.T) {
 		}
 
 		// Check for hook execution (now quoted)
-		if !contains(content, `"`+hookPath+`"`) {
+		if !contains(content, "if ! "+shellescape.Quote(hookPath)+"; then") {
 			t.Error("Wrapper script missing hook execution")
 		}
 		// Check for target script exec (shellescape only quotes when necessary)
-		if !contains(content, `exec "/fake/script" arg1 arg2`) {
+		if !contains(content, `exec /fake/script arg1 arg2`) {
 			t.Error("Wrapper script missing target script exec")
 		}
 	})
@@ -341,7 +342,7 @@ func TestGenerateWrapperScriptContent(t *testing.T) {
 
 		contentStr := content
 		// Check for source command (now quoted)
-		if !contains(contentStr, `source "`+hookPath+`"`) {
+		if !contains(contentStr, ". "+shellescape.Quote(hookPath)) {
 			t.Error("Wrapper script missing source command for .source hook")
 		}
 	})
@@ -413,7 +414,7 @@ func TestGenerateWrapperScriptContent(t *testing.T) {
 		if !contains(content, "set -e") {
 			t.Error("Wrapper script missing 'set -e' directive")
 		}
-		if !contains(content, `exec "/fake/script"`) {
+		if !contains(content, `exec /fake/script`) {
 			t.Error("Wrapper script missing exec command for target script")
 		}
 	})
@@ -455,13 +456,13 @@ func TestGenerateWrapperScriptContent(t *testing.T) {
 
 		contentStr := content
 		// Verify all hooks are present (now with quotes)
-		if !contains(contentStr, `"`+hook1Path+`"`) {
+		if !contains(contentStr, "if ! "+shellescape.Quote(hook1Path)+"; then") {
 			t.Error("Wrapper script missing first hook")
 		}
-		if !contains(contentStr, `source "`+hook2Path+`"`) {
+		if !contains(contentStr, ". "+shellescape.Quote(hook2Path)) {
 			t.Error("Wrapper script missing sourced hook")
 		}
-		if !contains(contentStr, `"`+hook3Path+`"`) {
+		if !contains(contentStr, "if ! "+shellescape.Quote(hook3Path)+"; then") {
 			t.Error("Wrapper script missing second hook")
 		}
 
@@ -504,13 +505,13 @@ func TestGenerateWrapperScriptContent(t *testing.T) {
 			t.Fatal("GenerateWrapperScriptContent() returned empty content")
 		}
 
-		// Verify hook path is quoted
-		if !contains(content, `"`+hookPath+`"`) {
+		// Verify hook path is shell-quoted (SHELLQ-001)
+		if !contains(content, shellescape.Quote(hookPath)) {
 			t.Error("Wrapper script missing quoted hook path")
 		}
 
-		// Verify script path is quoted
-		if !contains(content, `"`+scriptPath+`"`) {
+		// Verify script path is shell-quoted (SHELLQ-001)
+		if !contains(content, shellescape.Quote(scriptPath)) {
 			t.Error("Wrapper script missing quoted script path")
 		}
 
@@ -534,7 +535,10 @@ func TestBuildHookEnv(t *testing.T) {
 		config := setupTestConfig(t, tmpDir, "tome-cli")
 		hr := NewHookRunner(config)
 
-		env := hr.buildHookEnv("", "/path/to/script", []string{"arg1", "arg2"})
+		env, err := hr.buildHookEnv("", "/path/to/script", []string{"arg1", "arg2"})
+		if err != nil {
+			t.Fatalf("buildHookEnv: %v", err)
+		}
 
 		// Check for required variables
 		vars := map[string]bool{
@@ -567,12 +571,15 @@ func TestBuildHookEnv(t *testing.T) {
 		config := setupTestConfig(t, tmpDir, "tome-cli")
 		hr := NewHookRunner(config)
 
-		env := hr.buildHookEnv("", "/path/to/script", []string{"arg1", "arg2", "arg3"})
+		env, err := hr.buildHookEnv("", "/path/to/script", []string{"arg1", "arg2", "arg3"})
+		if err != nil {
+			t.Fatalf("buildHookEnv: %v", err)
+		}
 
 		found := false
 		for _, e := range env {
-			// Args are quoted to handle spaces properly in bash
-			if contains(e, `TOME_SCRIPT_ARGS="arg1 arg2 arg3"`) {
+			// Raw value; shell quoting is applied when rendering the wrapper (SHELLQ-001)
+			if e == "TOME_SCRIPT_ARGS=arg1 arg2 arg3" {
 				found = true
 				break
 			}
@@ -588,7 +595,10 @@ func TestBuildHookEnv(t *testing.T) {
 		config := setupTestConfig(t, tmpDir, "my-custom-cli")
 		hr := NewHookRunner(config)
 
-		env := hr.buildHookEnv("", "/path/to/script", []string{})
+		env, err := hr.buildHookEnv("", "/path/to/script", []string{})
+		if err != nil {
+			t.Fatalf("buildHookEnv: %v", err)
+		}
 
 		found := false
 		for _, e := range env {

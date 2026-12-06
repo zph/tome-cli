@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	shellescape "al.essio.dev/pkg/shellescape"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,6 +43,11 @@ exit 0
 
 		// Simulate exec command
 		skipHooks = false
+		// dryRun prevents syscall.Exec from replacing the test process,
+		// which previously ended the test binary early with a false "ok".
+		oldDryRun := dryRun
+		dryRun = true
+		t.Cleanup(func() { dryRun = oldDryRun })
 		err := ExecRunE(nil, []string{"test-script"})
 		if err != nil {
 			t.Fatalf("ExecRunE failed: %v", err)
@@ -102,7 +108,7 @@ exit 0
 			t.Fatal(err)
 		}
 		// Verify wrapper contains source command
-		if !strings.Contains(wrapperContent, "source "+hookPath) {
+		if !strings.Contains(wrapperContent, ". "+shellescape.Quote(hookPath)) {
 			t.Error("Wrapper should contain source command for .source hook")
 		}
 	})
@@ -276,7 +282,7 @@ exit 0
 		}
 
 		// Verify environment variable is set
-		if !strings.Contains(wrapperContent,`TOME_SCRIPT_ARGS="arg1 arg2 arg3"`) {
+		if !strings.Contains(wrapperContent, `TOME_SCRIPT_ARGS='arg1 arg2 arg3'`) {
 			t.Error("Wrapper should set TOME_SCRIPT_ARGS with all arguments")
 		}
 	})
