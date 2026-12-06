@@ -24,7 +24,7 @@ Requirements live in [SPEC.md](SPEC.md). Code and tests are tagged with spec ids
 ## Testing
 
 - `make test-go`: Go unit and integration tests (`cmd/bugfix_test.go` covers SHELLQ/COMP* ids).
-- `make test-e2e`: Deno blackbox tests in `test/`. The example hooks write to
+- `make test-e2e`: Bun (`bun:test`) blackbox tests in `test/`; Bun is pinned via Hermit. The example hooks write to
   `/tmp/tome-hook-test.txt`, so these fail in sandboxes that deny `/tmp` writes.
 - `make test`: both.
 - Tests must never call `ExecRunE` without `dryRun = true`. `syscall.Exec`

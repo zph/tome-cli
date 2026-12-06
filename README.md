@@ -212,7 +212,7 @@ This flexibility allows team members to customize locations without changing the
 - ✅ Execute scripts from any directory structure
 - ✅ Auto-complete script names with descriptions
 - ✅ Cross-platform compilation via goreleaser
-- ✅ E2E test harness with deno
+- ✅ E2E test harness with bun
 - ✅ Backwards compatibility with original tome
 - ✅ Custom CLI aliasing
 - ✅ .gitignore-style file filtering
