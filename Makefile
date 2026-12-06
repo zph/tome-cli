@@ -31,8 +31,8 @@ test: build test-go test-e2e ## Run all tests (build + unit + e2e)
 test/bin/wrapper.sh: build
 	@ $(BINARY) --executable wrapper.sh --root examples alias --output test/bin/wrapper.sh
 
-test-e2e: test/bin/wrapper.sh build ## Run Deno E2E tests
-	@ deno test --allow-env --allow-read --allow-run test/*.ts
+test-e2e: test/bin/wrapper.sh build ## Run Bun E2E tests
+	@ bun test ./test
 
 test-go: ## Run Go unit tests
 	go test ./...

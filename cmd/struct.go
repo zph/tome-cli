@@ -33,18 +33,24 @@ func (s *Script) HasCompletions() bool {
 	return strings.Contains(string(body), "TOME_COMPLETION")
 }
 
+// IsDir reports whether the script path is a directory; false if it cannot be stat'ed.
+// COMPSTAT-005: stat errors are logged (stderr), never printed to stdout.
 func (s *Script) IsDir() bool {
 	fileInfo, err := os.Stat(s.path)
 	if err != nil {
-		fmt.Printf("Error checking file %s: %v\n", s.path, err)
+		log.Debugw("unable to stat script", "path", s.path, "error", err)
+		return false
 	}
 	return fileInfo.IsDir()
 }
 
+// IsExecutable reports whether the script is owner-executable; false if it cannot be stat'ed.
+// COMPSTAT-005
 func (s *Script) IsExecutable() bool {
 	fileInfo, err := os.Stat(s.path)
 	if err != nil {
-		fmt.Printf("Error checking file %s: %v\n", s.path, err)
+		log.Debugw("unable to stat script", "path", s.path, "error", err)
+		return false
 	}
 	return isExecutableByOwner(fileInfo.Mode())
 }

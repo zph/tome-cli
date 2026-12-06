@@ -72,19 +72,20 @@ a completion (e.g. a flag or argument), a tab character, and a description of th
 	ValidArgs:             []string{"bash", "zsh", "fish", "powershell"},
 	Args:                  cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
 	Aliases:               []string{"init"},
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		stdoutWrappedWriter := &RenameWriter{writer: os.Stdout}
 		switch args[0] {
 		// In likely case that user has renamed the executable, we need to replace the name in the completion script
 		case "bash":
-			cmd.Root().GenBashCompletion(stdoutWrappedWriter)
+			return cmd.Root().GenBashCompletion(stdoutWrappedWriter)
 		case "zsh":
-			cmd.Root().GenZshCompletion(stdoutWrappedWriter)
+			return cmd.Root().GenZshCompletion(stdoutWrappedWriter)
 		case "fish":
-			cmd.Root().GenFishCompletion(stdoutWrappedWriter, true)
+			return cmd.Root().GenFishCompletion(stdoutWrappedWriter, true)
 		case "powershell":
-			cmd.Root().GenPowerShellCompletionWithDesc(stdoutWrappedWriter)
+			return cmd.Root().GenPowerShellCompletionWithDesc(stdoutWrappedWriter)
 		}
+		return nil
 	},
 }
 
@@ -92,10 +93,15 @@ type RenameWriter struct {
 	writer io.Writer
 }
 
-func (rw *RenameWriter) Write(p []byte) (n int, err error) {
-	str := string(p)
-	str = ReplaceNameWithExecutableName(str)
-	return rw.writer.Write([]byte(str))
+// Write rewrites the executable name and reports len(p) consumed on success,
+// as the io.Writer contract requires regardless of the rewritten length.
+// COMPGEN-003
+func (rw *RenameWriter) Write(p []byte) (int, error) {
+	str := ReplaceNameWithExecutableName(string(p))
+	if _, err := io.WriteString(rw.writer, str); err != nil {
+		return 0, err
+	}
+	return len(p), nil
 }
 
 func ReplaceNameWithExecutableName(str string) string {

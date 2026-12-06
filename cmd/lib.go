@@ -53,7 +53,12 @@ func ValidArgsFunctionForScripts(cmd *cobra.Command, args []string, toComplete s
 		f, err := os.Stat(joint)
 		if debug {
 			cobra.CompDebugln(fmt.Sprintf(`completion: joint=%s`, joint), true)
-			cobra.CompDebugln(fmt.Sprintf(`completion: executable=%s`, f.Mode()), true)
+			// COMPDBG-004: f is nil when Stat fails
+			if err != nil {
+				cobra.CompDebugln(fmt.Sprintf(`completion: stat error=%v`, err), true)
+			} else {
+				cobra.CompDebugln(fmt.Sprintf(`completion: executable=%s`, f.Mode()), true)
+			}
 		}
 		if err == nil && isExecutableByOwner(f.Mode()) {
 			s := NewScript(joint, rootDir)

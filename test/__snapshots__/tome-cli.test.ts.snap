@@ -1,7 +1,7 @@
-export const snapshot = {};
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-snapshot[`top level -h 1`] = `
-\`tome-cli is a command-line tool that allows you to manage scripts as a set of subcommands.
+exports[`tome-cli top level -h 1`] = `
+"tome-cli is a command-line tool that allows you to manage scripts as a set of subcommands.
 
 It succeeds sub and tome as a third generation that borrows much of it's design from those projects.
 
@@ -25,23 +25,23 @@ Flags:
   -h, --help                help for tome-cli
   -r, --root string         root directory containing scripts (default ".")
 
-Use "tome-cli [command] --help" for more information about a command.\`
+Use "tome-cli [command] --help" for more information about a command."
 `;
 
-snapshot[`completion folder 1`] = `
+exports[`tome-cli completion folder 1`] = `
 "folder	directory
 :4
 Completion ended with directive: ShellCompDirectiveNoFileComp"
 `;
 
-snapshot[`completion nested script 1`] = `
+exports[`tome-cli completion nested script 1`] = `
 "bar	<arg1> <arg2>
 :4
 Completion ended with directive: ShellCompDirectiveNoFileComp"
 `;
 
-snapshot[`top level -h 2`] = `
-\`tome-cli is a command-line tool that allows you to manage scripts as a set of subcommands.
+exports[`wrapper.sh top level -h 1`] = `
+"tome-cli is a command-line tool that allows you to manage scripts as a set of subcommands.
 
 It succeeds sub and tome as a third generation that borrows much of it's design from those projects.
 
@@ -65,16 +65,16 @@ Flags:
   -h, --help                help for tome-cli
   -r, --root string         root directory containing scripts (default ".")
 
-Use "tome-cli [command] --help" for more information about a command.\`
+Use "tome-cli [command] --help" for more information about a command."
 `;
 
-snapshot[`completion folder 2`] = `
+exports[`wrapper.sh completion folder 1`] = `
 "folder	directory
 :4
 Completion ended with directive: ShellCompDirectiveNoFileComp"
 `;
 
-snapshot[`completion nested script 2`] = `
+exports[`wrapper.sh completion nested script 1`] = `
 "bar	<arg1> <arg2>
 :4
 Completion ended with directive: ShellCompDirectiveNoFileComp"
